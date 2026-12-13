@@ -41,6 +41,19 @@ export DYNATRACE_TOKEN=your_dynatrace_api_token
 mcp-incident-intel
 ```
 
+## Trust boundary
+
+This server speaks MCP over stdio. It has no authentication of its own: it trusts the process that launched it, and any agent connected to that process can call every tool listed above. The MCP authorization specification applies to HTTP transports; a stdio server inherits the trust of its host. That is OWASP MCP07 (insufficient authentication and authorization) by design, so run it only inside a host you already trust, never exposed over a network.
+
+What it can reach:
+
+- **PagerDuty and Dynatrace, with your tokens.** Incident, on-call, problem, SLO and topology tools read through those APIs using `PAGERDUTY_TOKEN` and `DYNATRACE_TOKEN`. Every connected agent acts with those tokens' permissions, so issue read-only tokens.
+- **Local runbooks.** `get_runbook_tool` matches the alert name against the `*.md` files in `RUNBOOK_DIR` and reads the best match. The alert name selects among those files; it cannot name a path.
+
+No tool acknowledges, resolves or changes an incident.
+
+Built on FastMCP 4, which targets the MCP 2026-07-28 specification and still serves clients on earlier protocol versions.
+
 ## Configuration
 
 | Variable | Description | Required |
