@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 
 import httpx
@@ -123,7 +123,9 @@ def _parse_problem(data: dict[str, Any]) -> Problem:
         status=data.get("status", ""),
         severity=data.get("severityLevel", ""),
         affected_entities=[e.get("name", "") for e in data.get("affectedEntities", [])],
-        root_cause=data.get("rootCauseEntity", {}).get("name", "unknown") if data.get("rootCauseEntity") else "unknown",
+        root_cause=data.get("rootCauseEntity", {}).get("name", "unknown")
+        if data.get("rootCauseEntity")
+        else "unknown",
         start_time=str(data.get("startTime", "")),
         impact_level=data.get("impactLevel", ""),
     )
@@ -141,8 +143,14 @@ def _parse_slo(data: dict[str, Any]) -> SloStatus:
 
 
 def _parse_topology(data: dict[str, Any], service_name: str) -> ServiceTopology:
-    upstream = [r.get("toEntity", {}).get("name", "") for r in data.get("fromRelationships", {}).get("calls", [])]
-    downstream = [r.get("toEntity", {}).get("name", "") for r in data.get("toRelationships", {}).get("calledBy", [])]
+    upstream = [
+        r.get("toEntity", {}).get("name", "")
+        for r in data.get("fromRelationships", {}).get("calls", [])
+    ]
+    downstream = [
+        r.get("toEntity", {}).get("name", "")
+        for r in data.get("toRelationships", {}).get("calledBy", [])
+    ]
     return ServiceTopology(
         service_name=service_name,
         entity_id=data.get("entityId", ""),

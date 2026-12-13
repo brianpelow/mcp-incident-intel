@@ -2,10 +2,15 @@
 
 import tempfile
 from pathlib import Path
+
 from mcpincident.core.config import ServerConfig
 from mcpincident.tools.incidents import get_active_incidents, get_oncall_roster
-from mcpincident.tools.observability import get_dynatrace_problems, get_slo_status, get_service_topology
-from mcpincident.tools.runbooks import get_runbook, correlate_incident
+from mcpincident.tools.observability import (
+    get_dynatrace_problems,
+    get_service_topology,
+    get_slo_status,
+)
+from mcpincident.tools.runbooks import correlate_incident, get_runbook
 
 
 def make_config(**kwargs) -> ServerConfig:
@@ -67,6 +72,8 @@ def test_get_runbook_found() -> None:
 
 def test_correlate_incident_returns_confidence() -> None:
     config = make_config()
-    result = correlate_incident(config, incident_title="High latency", incident_service="payments-service")
+    result = correlate_incident(
+        config, incident_title="High latency", incident_service="payments-service"
+    )
     assert "correlation_confidence" in result
     assert result["correlation_confidence"] in ("high", "medium", "low")

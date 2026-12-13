@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 from pathlib import Path
 
 from mcpincident.core.config import ServerConfig
@@ -59,23 +58,22 @@ def correlate_incident(
     incident_title: str,
     incident_service: str,
 ) -> dict:
-    """Cross-reference a PagerDuty incident with Dynatrace problems and runbooks."""
-    from mcpincident.clients.pagerduty import PagerDutyClient
+    """Cross-reference an incident, by title and service, with Dynatrace problems and runbooks."""
     from mcpincident.clients.dynatrace import DynatraceClient
 
-    pd_client = PagerDutyClient(token=config.pagerduty_token)
     dt_client = DynatraceClient(base_url=config.dynatrace_url, token=config.dynatrace_token)
 
-    incidents = pd_client.get_active_incidents()
     problems = dt_client.get_problems()
     topology = dt_client.get_service_topology(incident_service)
     runbook = get_runbook(config, incident_title)
 
-    title_lower = incident_title.lower()
     related_problems = [
-        p for p in problems
-        if any(e.lower() in incident_service.lower() or incident_service.lower() in e.lower()
-               for e in p.affected_entities)
+        p
+        for p in problems
+        if any(
+            e.lower() in incident_service.lower() or incident_service.lower() in e.lower()
+            for e in p.affected_entities
+        )
         or incident_service.lower() in p.title.lower()
     ]
 
@@ -91,6 +89,9 @@ def correlate_incident(
             "downstream": topology.downstream,
         },
         "runbook": runbook,
-        "correlation_confidence": "high" if related_problems and runbook["found"] else
-                                  "medium" if related_problems or runbook["found"] else "low",
+        "correlation_confidence": "high"
+        if related_problems and runbook["found"]
+        else "medium"
+        if related_problems or runbook["found"]
+        else "low",
     }

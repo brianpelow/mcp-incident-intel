@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 
 import httpx
@@ -94,7 +94,9 @@ def _parse_incident(data: dict[str, Any]) -> Incident:
         status=data.get("status", ""),
         severity=data.get("severity", "unknown"),
         service=data.get("service", {}).get("summary", ""),
-        assignee=data.get("assignments", [{}])[0].get("assignee", {}).get("summary", "unassigned") if data.get("assignments") else "unassigned",
+        assignee=data.get("assignments", [{}])[0].get("assignee", {}).get("summary", "unassigned")
+        if data.get("assignments")
+        else "unassigned",
         created_at=data.get("created_at", ""),
         html_url=data.get("html_url", ""),
         body=data.get("body", {}).get("details", "") if data.get("body") else "",

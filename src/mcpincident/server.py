@@ -3,10 +3,15 @@
 from __future__ import annotations
 
 import json
+
 from mcpincident.core.config import ServerConfig
 from mcpincident.tools.incidents import get_active_incidents, get_oncall_roster
-from mcpincident.tools.observability import get_dynatrace_problems, get_slo_status, get_service_topology
-from mcpincident.tools.runbooks import get_runbook, correlate_incident
+from mcpincident.tools.observability import (
+    get_dynatrace_problems,
+    get_service_topology,
+    get_slo_status,
+)
+from mcpincident.tools.runbooks import correlate_incident, get_runbook
 
 
 def create_server() -> object:
@@ -66,7 +71,9 @@ def create_server() -> object:
     @mcp.tool()
     def correlate_incident_tool(incident_title: str, incident_service: str) -> str:
         """Cross-reference a PagerDuty incident with Dynatrace problems and runbooks."""
-        result = correlate_incident(config, incident_title=incident_title, incident_service=incident_service)
+        result = correlate_incident(
+            config, incident_title=incident_title, incident_service=incident_service
+        )
         return json.dumps(result, indent=2)
 
     return mcp
