@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+
 from pydantic import BaseModel, Field
 
 
@@ -17,7 +18,7 @@ class ServerConfig(BaseModel):
     timeout_seconds: int = Field(30, description="HTTP client timeout")
 
     @classmethod
-    def from_env(cls) -> "ServerConfig":
+    def from_env(cls) -> ServerConfig:
         return cls(
             pagerduty_token=os.environ.get("PAGERDUTY_TOKEN", ""),
             dynatrace_url=os.environ.get("DYNATRACE_URL", ""),

@@ -1,6 +1,10 @@
 """Tests for Dynatrace client."""
 
-from mcpincident.clients.dynatrace import DynatraceClient, _mock_problems, _mock_slos, _mock_topology
+from mcpincident.clients.dynatrace import (
+    DynatraceClient,
+    _mock_problems,
+    _mock_slos,
+)
 
 
 def test_mock_problems_returned_when_no_token() -> None:

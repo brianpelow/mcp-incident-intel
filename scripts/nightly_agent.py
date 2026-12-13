@@ -15,13 +15,41 @@ REPO_ROOT = Path(__file__).parent.parent
 def update_tool_manifest() -> None:
     """Write a manifest of all exposed MCP tools to docs."""
     tools = [
-        {"name": "get_active_incidents_tool", "source": "pagerduty", "description": "Open incidents with severity and assignee"},
-        {"name": "get_oncall_roster_tool", "source": "pagerduty", "description": "Current on-call schedule"},
-        {"name": "get_dynatrace_problems_tool", "source": "dynatrace", "description": "Open problem cards with root cause"},
-        {"name": "get_slo_status_tool", "source": "dynatrace", "description": "SLO burn rate and error budget"},
-        {"name": "get_service_topology_tool", "source": "dynatrace", "description": "Upstream and downstream dependencies"},
-        {"name": "get_runbook_tool", "source": "runbooks", "description": "Runbook retrieval by alert name"},
-        {"name": "correlate_incident_tool", "source": "multi", "description": "Cross-reference PagerDuty and Dynatrace"},
+        {
+            "name": "get_active_incidents_tool",
+            "source": "pagerduty",
+            "description": "Open incidents with severity and assignee",
+        },
+        {
+            "name": "get_oncall_roster_tool",
+            "source": "pagerduty",
+            "description": "Current on-call schedule",
+        },
+        {
+            "name": "get_dynatrace_problems_tool",
+            "source": "dynatrace",
+            "description": "Open problem cards with root cause",
+        },
+        {
+            "name": "get_slo_status_tool",
+            "source": "dynatrace",
+            "description": "SLO burn rate and error budget",
+        },
+        {
+            "name": "get_service_topology_tool",
+            "source": "dynatrace",
+            "description": "Upstream and downstream dependencies",
+        },
+        {
+            "name": "get_runbook_tool",
+            "source": "runbooks",
+            "description": "Runbook retrieval by alert name",
+        },
+        {
+            "name": "correlate_incident_tool",
+            "source": "multi",
+            "description": "Cross-reference PagerDuty and Dynatrace",
+        },
     ]
     manifest = {
         "generated_at": datetime.utcnow().isoformat(),
@@ -42,7 +70,9 @@ def refresh_changelog() -> None:
     today = date.today().isoformat()
     content = changelog.read_text()
     if today not in content:
-        content = content.replace("## [Unreleased]", f"## [Unreleased]\n\n_Last checked: {today}_", 1)
+        content = content.replace(
+            "## [Unreleased]", f"## [Unreleased]\n\n_Last checked: {today}_", 1
+        )
         changelog.write_text(content)
     print("[agent] Refreshed CHANGELOG timestamp")
 
