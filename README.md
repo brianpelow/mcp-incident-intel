@@ -32,7 +32,7 @@ and manufacturing where mean time to resolution is a compliance metric.
 ## Quick start
 
 ```bash
-pip install mcp-incident-intel
+pip install git+https://github.com/brianpelow/mcp-incident-intel
 
 export PAGERDUTY_TOKEN=your_pagerduty_token
 export DYNATRACE_URL=https://your-env.live.dynatrace.com
