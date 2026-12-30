@@ -22,28 +22,28 @@ def test_get_active_incidents_returns_dict() -> None:
     result = get_active_incidents(config)
     assert "incidents" in result
     assert "count" in result
-    assert result["source"] == "pagerduty"
+    assert result["source"] == "sample"
 
 
 def test_get_oncall_roster_returns_dict() -> None:
     config = make_config()
     result = get_oncall_roster(config)
     assert "oncall" in result
-    assert result["source"] == "pagerduty"
+    assert result["source"] == "sample"
 
 
 def test_get_dynatrace_problems_returns_dict() -> None:
     config = make_config()
     result = get_dynatrace_problems(config)
     assert "problems" in result
-    assert result["source"] == "dynatrace"
+    assert result["source"] == "sample"
 
 
 def test_get_slo_status_returns_dict() -> None:
     config = make_config()
     result = get_slo_status(config)
     assert "slos" in result
-    assert result["source"] == "dynatrace"
+    assert result["source"] == "sample"
 
 
 def test_get_service_topology_returns_dict() -> None:
@@ -51,7 +51,7 @@ def test_get_service_topology_returns_dict() -> None:
     result = get_service_topology(config, service_name="payments-service")
     assert "upstream_dependencies" in result
     assert "downstream_dependencies" in result
-    assert result["source"] == "dynatrace"
+    assert result["source"] == "sample"
 
 
 def test_get_runbook_not_found() -> None:

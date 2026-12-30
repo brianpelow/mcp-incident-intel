@@ -4,8 +4,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Any
+from urllib.parse import quote
 
 import httpx
+
+from mcpincident.clients import SourceError
 
 
 @dataclass
@@ -47,73 +50,77 @@ class ServiceTopology:
 class DynatraceClient:
     """Client for the Dynatrace REST API v2."""
 
-    def __init__(self, base_url: str, token: str, timeout: int = 30) -> None:
+    def __init__(
+        self,
+        base_url: str,
+        token: str,
+        timeout: int = 30,
+        transport: httpx.BaseTransport | None = None,
+    ) -> None:
         self.base_url = base_url.rstrip("/")
         self.token = token
         self.timeout = timeout
+        self.transport = transport
 
-    def _headers(self) -> dict[str, str]:
-        return {
-            "Authorization": f"Api-Token {self.token}",
-            "Content-Type": "application/json",
-        }
+    @property
+    def source(self) -> str:
+        return "dynatrace" if self.token and self.base_url else "sample"
+
+    def _get(self, path: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
+        headers = {"Authorization": f"Api-Token {self.token}", "Accept": "application/json"}
+        try:
+            with httpx.Client(timeout=self.timeout, transport=self.transport) as client:
+                response = client.get(f"{self.base_url}{path}", headers=headers, params=params)
+                response.raise_for_status()
+                return response.json()
+        except (httpx.HTTPError, ValueError) as exc:
+            raise SourceError(f"Dynatrace could not be read: {exc}") from exc
 
     def get_problems(self, limit: int = 10) -> list[Problem]:
-        """Fetch open Dynatrace problem cards."""
-        if not self.token:
+        """Fetch open problems."""
+        if self.source == "sample":
             return _mock_problems()
-        try:
-            with httpx.Client(timeout=self.timeout) as client:
-                response = client.get(
-                    f"{self.base_url}/api/v2/problems",
-                    headers=self._headers(),
-                    params={"problemSelector": "status(OPEN)", "pageSize": limit},
-                )
-                response.raise_for_status()
-                data = response.json()
-                return [_parse_problem(p) for p in data.get("problems", [])]
-        except Exception:
-            return _mock_problems()
+        data = self._get(
+            "/api/v2/problems", {"problemSelector": 'status("open")', "pageSize": limit}
+        )
+        return [_parse_problem(p) for p in data.get("problems", [])]
 
     def get_slo_status(self, slo_id: str = "") -> list[SloStatus]:
-        """Fetch SLO status and error budget."""
-        if not self.token:
+        """Fetch SLO status. The list call only calculates values with evaluate=true."""
+        if self.source == "sample":
             return _mock_slos()
-        try:
-            with httpx.Client(timeout=self.timeout) as client:
-                url = f"{self.base_url}/api/v2/slo"
-                if slo_id:
-                    url = f"{url}/{slo_id}"
-                response = client.get(url, headers=self._headers())
-                response.raise_for_status()
-                data = response.json()
-                items = [data] if slo_id else data.get("slo", [])
-                return [_parse_slo(s) for s in items]
-        except Exception:
-            return _mock_slos()
+        if slo_id:
+            return [_parse_slo(self._get(f"/api/v2/slo/{quote(slo_id, safe='')}"))]
+        data = self._get("/api/v2/slo", {"evaluate": "true", "pageSize": 25})
+        return [_parse_slo(s) for s in data.get("slo", [])]
 
-    def get_service_topology(self, service_name: str) -> ServiceTopology:
-        """Get upstream and downstream dependencies for a service."""
-        if not self.token:
+    def get_service_topology(self, service_name: str) -> ServiceTopology | None:
+        """Fetch upstream and downstream services, or None if the service is unknown."""
+        if self.source == "sample":
             return _mock_topology(service_name)
-        try:
-            with httpx.Client(timeout=self.timeout) as client:
-                response = client.get(
-                    f"{self.base_url}/api/v2/entities",
-                    headers=self._headers(),
-                    params={
-                        "entitySelector": f'type("SERVICE"),entityName("{service_name}")',
-                        "fields": "toRelationships,fromRelationships",
-                    },
-                )
-                response.raise_for_status()
-                data = response.json()
-                entities = data.get("entities", [])
-                if not entities:
-                    return _mock_topology(service_name)
-                return _parse_topology(entities[0], service_name)
-        except Exception:
-            return _mock_topology(service_name)
+        name = service_name.replace("~", "~~").replace('"', '~"')
+        data = self._get(
+            "/api/v2/entities",
+            {
+                "entitySelector": f'type("SERVICE"),entityName.equals("{name}")',
+                "fields": "+toRelationships.calls,+fromRelationships.calls",
+            },
+        )
+        entities = data.get("entities", [])
+        if not entities:
+            return None
+        neighbours = {
+            e["id"] for side in ("toRelationships", "fromRelationships")
+            for e in entities[0].get(side, {}).get("calls", [])
+        }
+        names: dict[str, str] = {}
+        if neighbours:
+            ids = ",".join(f'"{i}"' for i in sorted(neighbours))
+            found = self._get(
+                "/api/v2/entities", {"entitySelector": f"entityId({ids})", "pageSize": 500}
+            )
+            names = {e["entityId"]: e.get("displayName", "") for e in found.get("entities", [])}
+        return _parse_topology(entities[0], service_name, names)
 
 
 def _parse_problem(data: dict[str, Any]) -> Problem:
@@ -132,30 +139,34 @@ def _parse_problem(data: dict[str, Any]) -> Problem:
 
 
 def _parse_slo(data: dict[str, Any]) -> SloStatus:
+    target = float(data.get("target", 99.9))
+    # errorBudget is in percentage points above target; report the share left.
+    allowance = 100.0 - target
+    budget = float(data.get("errorBudget", 0)) / allowance * 100 if allowance > 0 else 0.0
     return SloStatus(
         name=data.get("name", ""),
         status=data.get("status", ""),
-        error_budget_remaining=float(data.get("errorBudgetRemaining", 0)),
-        burn_rate=float(data.get("burnRateValue", 0)),
-        target=float(data.get("target", 99.9)),
-        evaluated_percentage=float(data.get("evaluatedPercentage", 0)),
+        error_budget_remaining=max(0.0, min(100.0, budget)),
+        burn_rate=float((data.get("errorBudgetBurnRate") or {}).get("burnRateValue") or 0),
+        target=target,
+        evaluated_percentage=float(data.get("evaluatedPercentage", -1)),
     )
 
 
-def _parse_topology(data: dict[str, Any], service_name: str) -> ServiceTopology:
-    upstream = [
-        r.get("toEntity", {}).get("name", "")
-        for r in data.get("fromRelationships", {}).get("calls", [])
-    ]
-    downstream = [
-        r.get("toEntity", {}).get("name", "")
-        for r in data.get("toRelationships", {}).get("calledBy", [])
-    ]
+def _parse_topology(
+    data: dict[str, Any], service_name: str, names: dict[str, str]
+) -> ServiceTopology:
+    """Callers are upstream (toRelationships.calls); callees are downstream."""
+
+    def side(key: str) -> list[str]:
+        calls = data.get(key, {}).get("calls", [])
+        return sorted(names.get(e["id"]) or e["id"] for e in calls)
+
     return ServiceTopology(
         service_name=service_name,
         entity_id=data.get("entityId", ""),
-        upstream=[u for u in upstream if u],
-        downstream=[d for d in downstream if d],
+        upstream=side("toRelationships"),
+        downstream=side("fromRelationships"),
     )
 
 
@@ -179,10 +190,10 @@ def _mock_slos() -> list[SloStatus]:
         SloStatus(
             name="Payments API Availability",
             status="WARNING",
-            error_budget_remaining=12.5,
+            error_budget_remaining=12.0,
             burn_rate=3.2,
             target=99.9,
-            evaluated_percentage=99.71,
+            evaluated_percentage=99.912,
         ),
     ]
 

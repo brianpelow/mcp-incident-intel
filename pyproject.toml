@@ -1,5 +1,5 @@
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [project]
@@ -7,17 +7,15 @@ name = "mcp-incident-intel"
 version = "0.2.0"
 description = "MCP server wiring PagerDuty, Dynatrace, and runbook context for AI-driven incident response"
 readme = "README.md"
-license = { text = "Apache-2.0" }
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
 requires-python = ">=3.12"
-authors = [{ name = "Brian Pelow", email = "brianpelow@github" }]
+authors = [{ name = "Brian Pelow" }]
 keywords = ["mcp", "incident", "pagerduty", "dynatrace", "sre", "fintech", "ai-agents"]
 dependencies = [
     "fastmcp>=4.0,<5",
     "httpx>=0.27.0",
     "pydantic>=2.7.0",
-    "anthropic>=0.28.0",
-    "pyyaml>=6.0.1",
-    "rich>=13.7.0",
 ]
 
 [project.scripts]

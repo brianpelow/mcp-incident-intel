@@ -13,7 +13,7 @@ def get_active_incidents(config: ServerConfig, limit: int = 10) -> dict:
 
     return {
         "count": len(incidents),
-        "source": "pagerduty",
+        "source": client.source,
         "incidents": [
             {
                 "id": i.id,
@@ -37,7 +37,7 @@ def get_oncall_roster(config: ServerConfig) -> dict:
     oncall = client.get_oncall()
 
     return {
-        "source": "pagerduty",
+        "source": client.source,
         "oncall": [
             {
                 "user": o.user,

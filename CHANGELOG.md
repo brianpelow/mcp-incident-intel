@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+## 2026-12-30
+
+### Fixed
+- Failures in PagerDuty or Dynatrace returned sample incidents as if they were real.
+- Text was placed into Dynatrace selectors without escaping.
+- The README listed tools under the wrong names.
+
+### Added
+- First architecture decision record: sample data is labelled, and failure is an error.
+- Security policy.
+
+### Security
+- GitHub Actions are pinned to commit hashes, and workflows run with read-only tokens unless a job needs more.
+- The dependency lock file is committed, checked in CI and refreshed.
+
 ## [0.2.0] - 2026-12-13
 
 ### Changed

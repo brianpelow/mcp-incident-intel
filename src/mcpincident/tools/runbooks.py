@@ -19,7 +19,7 @@ def get_runbook(config: ServerConfig, alert_name: str) -> dict:
         }
 
     normalized = alert_name.lower().replace(" ", "-").replace("_", "-")
-    candidates = list(runbook_dir.glob("*.md"))
+    candidates = sorted(runbook_dir.glob("*.md"))
 
     best_match = None
     best_score = 0
@@ -61,7 +61,11 @@ def correlate_incident(
     """Cross-reference an incident, by title and service, with Dynatrace problems and runbooks."""
     from mcpincident.clients.dynatrace import DynatraceClient
 
-    dt_client = DynatraceClient(base_url=config.dynatrace_url, token=config.dynatrace_token)
+    dt_client = DynatraceClient(
+        base_url=config.dynatrace_url,
+        token=config.dynatrace_token,
+        timeout=config.timeout_seconds,
+    )
 
     problems = dt_client.get_problems()
     topology = dt_client.get_service_topology(incident_service)
@@ -71,13 +75,14 @@ def correlate_incident(
         p
         for p in problems
         if any(
-            e.lower() in incident_service.lower() or incident_service.lower() in e.lower()
+            (e and e.lower() in incident_service.lower()) or incident_service.lower() in e.lower()
             for e in p.affected_entities
         )
         or incident_service.lower() in p.title.lower()
     ]
 
     return {
+        "source": dt_client.source,
         "incident_title": incident_title,
         "incident_service": incident_service,
         "related_dynatrace_problems": [
@@ -87,7 +92,9 @@ def correlate_incident(
         "service_topology": {
             "upstream": topology.upstream,
             "downstream": topology.downstream,
-        },
+        }
+        if topology
+        else None,
         "runbook": runbook,
         "correlation_confidence": "high"
         if related_problems and runbook["found"]

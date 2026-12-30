@@ -22,12 +22,13 @@ and manufacturing where mean time to resolution is a compliance metric.
 
 | Tool | Description |
 |------|-------------|
-| `get_active_incidents` | Fetch open PagerDuty incidents with severity and assignee |
-| `get_dynatrace_problems` | Fetch open Dynatrace problem cards with root cause |
-| `get_service_topology` | Get upstream/downstream dependencies for a service |
-| `get_slo_status` | Fetch SLO burn rate and remaining error budget |
-| `get_runbook` | Retrieve runbook content for a given alert name |
-| `correlate_incident` | Cross-reference a PagerDuty incident with Dynatrace problems |
+| `get_active_incidents_tool` | Fetch open PagerDuty incidents with priority or urgency, and assignee |
+| `get_oncall_roster_tool` | Current on-call schedule |
+| `get_dynatrace_problems_tool` | Fetch open Dynatrace problem cards with root cause |
+| `get_service_topology_tool` | Get upstream/downstream dependencies for a service |
+| `get_slo_status_tool` | Fetch SLO burn rate and remaining error budget |
+| `get_runbook_tool` | Retrieve runbook content for a given alert name |
+| `correlate_incident_tool` | Cross-reference a PagerDuty incident with Dynatrace problems |
 
 ## Quick start
 
@@ -40,6 +41,10 @@ export DYNATRACE_TOKEN=your_dynatrace_api_token
 
 mcp-incident-intel
 ```
+
+## Sample data and failures
+
+Every result names its `source`. Without credentials that source is `sample`, and the data is illustrative. With credentials, a call that fails returns a tool error. An agent working an incident never receives sample data in place of a failed read.
 
 ## Trust boundary
 
@@ -58,9 +63,9 @@ Built on FastMCP 4, which targets the MCP 2026-07-28 specification and still ser
 
 | Variable | Description | Required |
 |----------|-------------|----------|
-| `PAGERDUTY_TOKEN` | PagerDuty API token | Yes |
-| `DYNATRACE_URL` | Dynatrace environment URL | Yes |
-| `DYNATRACE_TOKEN` | Dynatrace API token | Yes |
+| `PAGERDUTY_TOKEN` | PagerDuty API token | For live data |
+| `DYNATRACE_URL` | Dynatrace environment URL | For live data |
+| `DYNATRACE_TOKEN` | Dynatrace API token (`slo.read`, `problems.read`, `entities.read`) | For live data |
 | `RUNBOOK_DIR` | Path to runbook markdown files | No |
 
 ## Contributing
