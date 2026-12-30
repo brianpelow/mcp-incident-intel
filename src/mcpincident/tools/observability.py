@@ -17,7 +17,7 @@ def get_dynatrace_problems(config: ServerConfig, limit: int = 10) -> dict:
 
     return {
         "count": len(problems),
-        "source": "dynatrace",
+        "source": client.source,
         "problems": [
             {
                 "id": p.id,
@@ -45,7 +45,7 @@ def get_slo_status(config: ServerConfig, slo_id: str = "") -> dict:
 
     return {
         "count": len(slos),
-        "source": "dynatrace",
+        "source": client.source,
         "slos": [
             {
                 "name": s.name,
@@ -68,9 +68,11 @@ def get_service_topology(config: ServerConfig, service_name: str) -> dict:
         timeout=config.timeout_seconds,
     )
     topology = client.get_service_topology(service_name=service_name)
+    if topology is None:
+        return {"error": f"Service not found in Dynatrace: {service_name}", "source": client.source}
 
     return {
-        "source": "dynatrace",
+        "source": client.source,
         "service": topology.service_name,
         "entity_id": topology.entity_id,
         "upstream_dependencies": topology.upstream,

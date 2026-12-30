@@ -19,7 +19,7 @@ def create_server() -> object:
     try:
         from fastmcp import FastMCP
     except ImportError:
-        raise ImportError("fastmcp is required. Run: pip install fastmcp")
+        raise ImportError("fastmcp is required. Run: pip install fastmcp") from None
 
     config = ServerConfig.from_env()
     mcp = FastMCP(

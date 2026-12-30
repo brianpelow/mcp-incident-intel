@@ -7,6 +7,8 @@ from typing import Any
 
 import httpx
 
+from mcpincident.clients import SourceError
+
 
 @dataclass
 class Incident:
@@ -38,53 +40,52 @@ class PagerDutyClient:
 
     BASE_URL = "https://api.pagerduty.com"
 
-    def __init__(self, token: str, timeout: int = 30) -> None:
+    def __init__(
+        self, token: str, timeout: int = 30, transport: httpx.BaseTransport | None = None
+    ) -> None:
         self.token = token
         self.timeout = timeout
+        self.transport = transport
 
-    def _headers(self) -> dict[str, str]:
-        return {
+    @property
+    def source(self) -> str:
+        return "pagerduty" if self.token else "sample"
+
+    def _get(self, path: str, params: dict[str, Any]) -> dict[str, Any]:
+        headers = {
             "Authorization": f"Token token={self.token}",
             "Accept": "application/vnd.pagerduty+json;version=2",
-            "Content-Type": "application/json",
         }
+        try:
+            with httpx.Client(timeout=self.timeout, transport=self.transport) as client:
+                response = client.get(f"{self.BASE_URL}{path}", headers=headers, params=params)
+                response.raise_for_status()
+                return response.json()
+        except (httpx.HTTPError, ValueError) as exc:
+            raise SourceError(f"PagerDuty could not be read: {exc}") from exc
 
     def get_active_incidents(self, limit: int = 10) -> list[Incident]:
-        """Fetch currently open incidents."""
+        """Fetch open incidents, however long they have been open."""
         if not self.token:
             return _mock_incidents()
-        try:
-            with httpx.Client(timeout=self.timeout) as client:
-                response = client.get(
-                    f"{self.BASE_URL}/incidents",
-                    headers=self._headers(),
-                    params={"statuses[]": ["triggered", "acknowledged"], "limit": limit},
-                )
-                response.raise_for_status()
-                data = response.json()
-                return [_parse_incident(i) for i in data.get("incidents", [])]
-        except Exception:
-            return _mock_incidents()
+        data = self._get(
+            "/incidents",
+            {
+                "statuses[]": ["triggered", "acknowledged"],
+                "date_range": "all",
+                "limit": max(1, min(limit, 100)),
+            },
+        )
+        return [_parse_incident(i) for i in data.get("incidents", [])]
 
     def get_oncall(self, escalation_policy_id: str = "") -> list[OnCallEntry]:
-        """Fetch current on-call schedule."""
+        """Fetch the current on-call roster."""
         if not self.token:
             return _mock_oncall()
-        try:
-            with httpx.Client(timeout=self.timeout) as client:
-                params: dict[str, Any] = {}
-                if escalation_policy_id:
-                    params["escalation_policy_ids[]"] = escalation_policy_id
-                response = client.get(
-                    f"{self.BASE_URL}/oncalls",
-                    headers=self._headers(),
-                    params=params,
-                )
-                response.raise_for_status()
-                data = response.json()
-                return [_parse_oncall(o) for o in data.get("oncalls", [])]
-        except Exception:
-            return _mock_oncall()
+        params: dict[str, Any] = {"include[]": "users", "limit": 100}
+        if escalation_policy_id:
+            params["escalation_policy_ids[]"] = escalation_policy_id
+        return [_parse_oncall(o) for o in self._get("/oncalls", params).get("oncalls", [])]
 
 
 def _parse_incident(data: dict[str, Any]) -> Incident:
@@ -92,8 +93,8 @@ def _parse_incident(data: dict[str, Any]) -> Incident:
         id=data.get("id", ""),
         title=data.get("title", ""),
         status=data.get("status", ""),
-        severity=data.get("severity", "unknown"),
-        service=data.get("service", {}).get("summary", ""),
+        severity=(data.get("priority") or {}).get("summary") or data.get("urgency", "unknown"),
+        service=(data.get("service") or {}).get("summary", ""),
         assignee=data.get("assignments", [{}])[0].get("assignee", {}).get("summary", "unassigned")
         if data.get("assignments")
         else "unassigned",
@@ -107,7 +108,7 @@ def _parse_oncall(data: dict[str, Any]) -> OnCallEntry:
     return OnCallEntry(
         user=data.get("user", {}).get("summary", ""),
         email=data.get("user", {}).get("email", ""),
-        schedule=data.get("schedule", {}).get("summary", ""),
+        schedule=(data.get("schedule") or {}).get("summary", ""),
         escalation_level=data.get("escalation_level", 1),
     )
 
